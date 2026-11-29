@@ -6,7 +6,7 @@
 
 **GitHub Repository Link:** https://github.com/ajoymathew07/adversarial-market-making-agent
 
-**Target Commit Hash:** TBD
+**Target Commit Hash:** 0de799a07f251e1fe0aaf6c41508e8c7cc6c0735
 
 <!-- Strict limit: 800 words for the sections below. -->
 
