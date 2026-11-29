@@ -12,9 +12,9 @@ A market maker quotes a bid and an ask and earns the spread from uninformed trad
 
 ## 2. Solution Approach with Use Case
 
-1. `make run` evaluates v1, v2, v2-tuned and the final agent (v5) on 30 held-out seeds in 13 scenarios.
-2. It prints means with 95% bootstrap CIs and paired per-seed comparisons on identical markets.
-3. It writes a report, CSV and plots to `results/`.
+1. `make run` evaluates the final agent (v5) on 30 held-out seeds in 13 scenarios.
+2. It prints one row per scenario: means with 95% bootstrap CIs.
+3. It writes a report, CSV and plots to `results/`; `--agents skew,final` adds paired comparisons on identical markets.
 
 Each version tests one hypothesis against a tuned control. I tune on dev seeds 0–29 for worst-case Sharpe across training scenarios, then report once on seeds 1000–1029. Agents estimate taker behaviour from their own fills; they never read simulator parameters.
 
