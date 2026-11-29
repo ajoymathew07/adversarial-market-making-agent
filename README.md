@@ -16,9 +16,10 @@ Requires Docker.
 make run
 ```
 
-This builds the image, evaluates v1 (`skew`, the baseline), v2 (`kalman`), v2-tuned
-(`kalman_tuned`) and the final agent v5 (`final`) on the held-out seeds in every scenario, prints a
-summary and writes `results/report.md`, `results/episodes.csv` and `results/plots/`. To run the tests:
+This builds the image, evaluates the final agent v5 (`final`) on the held-out seeds in every
+scenario, prints one row per scenario (Sharpe, PnL, drawdown, informed markout, inventory, with 95%
+CIs) and writes `results/report.md`, `results/episodes.csv` and four plots to `results/plots/`.
+To compare agents, e.g. against the v1 baseline: `python -m mm --agents skew,final`. To run the tests:
 
 ```bash
 make test
