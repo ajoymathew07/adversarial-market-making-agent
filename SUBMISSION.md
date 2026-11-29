@@ -1,7 +1,11 @@
 **Submission Header:** Problem 3 – Adversarial Market-Making Agent
+
 **Candidate Name:** Ajoy Mathew
+
 **Institution & Roll Identifier:** IIT Madras | CS23B101
+
 **GitHub Repository Link:** https://github.com/ajoymathew07/adversarial-market-making-agent
+
 **Target Commit Hash:** TBD
 
 <!-- Strict limit: 800 words for the sections below. -->
