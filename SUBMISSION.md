@@ -76,7 +76,6 @@ Final agent (v5), held-out seeds 1000–1029, 2000 steps, tick 0.01, limit 50 lo
 | realistic_mix | 3.01 | 9.30 | 2.23 |
 | vs_v1 | 0.29 | 0.50 | 2.86 |
 | vs_tuned | 1.85 | 4.84 | 2.18 |
-| vs_final | 2.51 | 6.92 | 2.14 |
 | vs_competitive | 2.51 | 6.92 | 2.14 |
 
 - Sharpe beats v1 and v2-tuned significantly in every condition.
