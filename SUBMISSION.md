@@ -78,13 +78,10 @@ v2-tuned is v2 with a 4-tick spread. Held-out seeds 1000–1029, 2000 steps, tic
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-- **Simulation over replayed data:** I know who was informed, but results are only as real as the model.
+- **Simulation over replayed data:** I know who was informed. The cost is model bias: the agent is tuned to rules I wrote (exponential fills, a 10-step informed horizon, ordinary flow that never moves the price) and may exploit them. I checked the model against BTCUSDT trades and tested on unseen fill shapes, bursty flow and fat tails.
 - **Discrete steps over event time:** deterministic and testable, but no latency races within a step.
 - **Kalman and skew over ML:** derivable and hard to overfit, but may leave edge.
 - **Worst-case Sharpe over PnL:** steadier, ~13% less profit.
-- **Python over Rust:** quick to build; slower, but fast enough.
-
-**At 10×**, the bottleneck is the per-step Python loop, one core per episode. More episodes shard across cores or machines; longer ones need streamed metrics, vectorised takers and a compiled book.
 
 ## 8. AI Assistance Audit Log
 
