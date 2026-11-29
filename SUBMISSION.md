@@ -8,71 +8,92 @@
 
 ## 1. Problem Definition
 
-A market maker quotes a bid and an ask and earns the spread from uninformed traders. Informed traders know where the price is heading, so trading with them loses money: adverse selection. The goal is an agent that stays profitable against toxic flow, and against competing makers, within a position limit. No data is given, so I built the market simulator too. Results must hold on held-out seeds and unseen scenarios.
+A market maker shows a bid and an ask and earns the gap when people trade with it. Most traders trade for their own reasons, so that gap is profit. Informed traders know where the price is heading and trade only when my quote is wrong, so they cost money. This is adverse selection.
+
+The job: earn the spread, lose little to informed traders, stay within inventory limits, and hold up when conditions change or a rival competes. No data was given, so I also built the market.
 
 ## 2. Solution Approach with Use Case
 
-1. `make run` evaluates the final agent (v5) on 30 held-out seeds in 13 scenarios.
-2. It prints one row per scenario: means with 95% bootstrap CIs.
-3. It writes a report, CSV and plots to `results/`; `--agents skew,final` adds paired comparisons on identical markets.
+| Step | You do | You get |
+|---|---|---|
+| 1 | `make run` | The final agent on 30 unseen seeds in 13 market conditions, in under 80 s |
+| 2 | Read the console | Sharpe, PnL, drawdown and more per condition, with 95% CIs |
+| 3 | Open `results/` | Report, CSV, four plots |
+| 4 | Edit `config/default.toml` | Change any constraint without code |
+| 5 | `python -m mm --agents skew,final` | Paired comparison against the baseline |
 
-Each version tests one hypothesis against a tuned control. I tune on dev seeds 0–29 for worst-case Sharpe across training scenarios, then report once on seeds 1000–1029. Agents estimate taker behaviour from their own fills; they never read simulator parameters.
+| Decision | Why | Cost |
+|---|---|---|
+| Simulate, not replay trades | Replayed trades can't react to my quotes or reveal who was informed | Checked against BTCUSDT trades |
+| Agent sees only what a real maker sees | No hidden parameters | Noisier estimates |
+| Tune on seeds 0–29, report on 1000–1029 | No tuning to the test | Less tuning data |
+| Maximise worst-case Sharpe | Robust everywhere | ~13% less PnL |
+| Each idea must beat a tuned control | Credit the idea, not retuning | Three ideas failed |
 
 ## 3. User Interface Design
 
-- **CLI:** `python -m mm --agents skew,final --seeds heldout --scenarios base toxic`; the first agent is the baseline.
-- **Config:** every parameter lives in `config/default.toml`; scenarios are override tables.
-- **Outputs:** `report.md`, `episodes.csv`, and plots of PnL, inventory and markouts by taker kind.
+No GUI: a CLI (`python -m mm --agents --seeds --scenarios`) driven by one commented config file; scenarios are override tables. Plots: Sharpe by condition, PnL breakdown, one episode up close, markouts.
 
 ## 4. System Architecture & Technical Approach
 
-- **Market:** hidden value V is a random walk (σ = 1 tick). Noise takers fill a quote d ticks away with probability e^(−kd). Informed takers see V(t+10).
-- **v1:** Avellaneda–Stoikov reservation price, with quotes skewed against inventory.
-- **v2:** Kalman-filter fair value from order-flow imbalance.
-- **v5 (final):** v2 with a 5-tick half-spread, strong skew (0.2 ticks/lot) and online flow intensity, tuned jointly.
-- **Book:** FIFO queues per integer-tick price; exact price-time matching.
-- **Monitor:** incremental, O(n) per episode.
+**Market.** The true value V is a hidden random walk (1 tick per step). Ordinary traders take a quote d ticks from V with probability e^(−kd). Informed traders see V ten steps ahead and trade when my quote is at least 1 tick wrong.
+
+| Final agent (v5) | What it does |
+|---|---|
+| Kalman filter | Estimates V from order flow: unexpected buying means V is higher |
+| Inventory skew | Shifts both quotes 0.2 ticks per lot held |
+| Spread | 5 ticks each side, wider after losing fills |
+| Flow intensity | Adapts to busier or quieter markets |
+
+| Component | Choice | Why |
+|---|---|---|
+| Order book | Price → FIFO deque, sorted price list | Exact price-time priority, O(1) queue operations |
+| Money | Integer ticks and lots | Exact PnL |
+| Invariant monitor | Checks only what changed | O(n) per episode, not O(n²) |
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
 | Invariant | Enforced by |
 |---|---|
-| Position limit, sane orders | `apply_gate`, the only path to the book; clips to worst-case capacity |
-| No self-cross, post-only against other makers | gate rejects crossing quotes |
-| No double fills, PnL reconciles, uncrossed book | monitor after every step, for every maker; halts on violation |
-| Determinism | seeded generators; CI compares digests |
+| Position limit, sane sizes and prices | `apply_gate`, the only path to the book |
+| No self-cross, no crossing a rival | The gate rejects the quote |
+| No double fills, PnL reconciles, book never crossed | Monitor after every step; halts on violation |
+| Determinism | Seeded generators; CI compares digests |
 
-The loop is single-threaded. Tests cover price-band edges, partial fills, FIFO ties, tampered cash, an agent held at the limit, competitor priority and self-play.
+Episodes are single-threaded and share no state, so nothing races. Tests cover price-band edges, partial fills, FIFO ties, tampered cash, an agent pinned at its limit, and rival priority.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-Held-out seeds 1000–1029, 2000 steps each, 15% informed takers, PnL in price units. ✔: the paired difference from v2-tuned excludes 0.
+v1 is the baseline (inventory skew); v2-tuned is the Kalman agent with a tuned fixed spread. Held-out seeds 1000–1029, 2000 steps, tick 0.01, limit 50 lots, 15% informed (40% toxic). ✔: paired difference from v2-tuned excludes 0.
 
-| Scenario | Sharpe v1 | v2 | v2-tuned | v5 | PnL v2-tuned | v5 |
+| Condition | Sharpe v1 | Sharpe v2-tuned | Sharpe v5 | PnL v1 | PnL v2-tuned | PnL v5 |
 |---|---|---|---|---|---|---|
-| base | 0.18 | 1.10 | 3.23 | 4.61 ✔ | 16.4 | 14.4 ✔ |
-| toxic | 0.41 | 2.80 | 4.01 | 5.19 ✔ | 20.8 | 17.2 ✔ |
-| realistic_mix (unseen) | −0.54 | 0.17 | 2.19 | 3.01 ✔ | 10.9 | 9.3 ✔ |
-| vs_v1 competitor | −1.17 | −1.17 | 0.08 | 0.29 ✔ | −0.4 | 0.5 |
+| base | 0.18 | 3.23 | 4.61 ✔ | 0.45 | 16.42 | 14.37 ✔ |
+| toxic | 0.41 | 4.01 | 5.19 ✔ | 1.83 | 20.83 | 17.17 ✔ |
+| realistic_mix (unseen) | −0.54 | 2.19 | 3.01 ✔ | −2.86 | 10.89 | 9.30 ✔ |
+| vs_v1 rival (unseen) | −1.17 | 0.08 | 0.29 ✔ | −5.17 | −0.37 | 0.50 |
+| Average of 13 | 0.14 | 2.39 | 3.36 | 0.30 | 11.91 | 10.20 |
 
-- v5's Sharpe is significantly above v2-tuned's in all 13 scenarios (v4 edges it against v1). Drawdown halves in the solo scenarios, but PnL is lower than v2-tuned's in most. Its dev and held-out worst case match (4.23, 4.27), so there's no overfitting.
-- Negative results: toxicity widening (v3), regime tracking (v4) and undercutting rivals (v6) did not beat their controls.
-- Throughput: about 75,000 steps/s with v5 (`make bench`, Apple M5, Python 3.14).
+- v5's Sharpe is significantly higher in all 13 conditions; drawdown halves, PnL drops.
+- Worst-case Sharpe: 4.23 dev, 4.27 held-out, so no overfitting.
+- `make run`: under 80 s cold on GitHub's 4-core runner (limit 180 s); about 75,000 steps/s (Apple M5).
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-- **Simulator over data:** ground truth for adverse selection. A BTCUSDT check confirmed exponential fill decay and found bursty arrivals, heavy-tailed sizes and fat tails, now stress scenarios.
-- **Sharpe over PnL:** v5 trades profit for stability.
-- **Discrete steps, Python:** readable and deterministic, with one-step latency.
-- **10× scale:** the single-core loop dominates. Seeds are independent, so the sweeps already use a process pool; long episodes would need vectorised taker generation.
-- **Limitation:** noise flow never moves V.
+| Chose | Over | Gave up |
+|---|---|---|
+| Discrete steps | Event-driven time | Sub-step latency races |
+| Python and numpy | Rust or C++ | Raw speed |
+| Kalman and skew | Machine learning | Possible edge, for derivability |
+
+At 10× scale the bottleneck is the per-step Python loop, one core per episode. More episodes already run in parallel and could shard across machines by seed. Longer episodes need vectorised takers, a compiled book and streamed metrics. Limitation: ordinary flow never moves V.
 
 ## 8. AI Assistance Audit Log
 
-Claude Code (Claude Opus 5.5) orchestrated implementation subagents. I settled designs in chat and reviewed and merged every PR.
+Claude Code (Claude Opus 5.5) wrote code via subagents; I settled designs and reviewed every PR.
 
-- **Parameter leak:** agents used the simulator's true parameters, so v2 was right by construction. I caught it by asking how a real market maker would know them. Fix: a no-market-knowledge rule and calibration from training seeds.
-- **Kalman lock:** capping fill probability gave zero slope at the position limit, so fair value froze. Fix: uncapped intensity and a regression test.
-- **v3 markout:** fills were marked against a fair value the filter moves because of the fill, so the score ranked no-informed markets most toxic. Caught by a detection check and a fixed-spread control.
+- **Leaked parameters.** The agent got the simulator's true parameters, so v2 was right by construction. I asked how a real maker could know them. Fix: estimate them from training seeds.
+- **Frozen filter.** Capping fill probability at 1 froze the Kalman fair value at the position limit. Fix: uncapped intensity, plus a regression test.
+- **Wrong toxicity score.** v3 marked fills against a fair value the fill itself moves, so markets without informed traders looked most toxic. A detection check caught it.
 
 Full log: `docs/ai_audit_log.md`.
