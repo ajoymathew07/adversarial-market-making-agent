@@ -102,7 +102,7 @@ def test_two_agent_run_is_deterministic_and_writes_comparison(tmp_path, capsys):
     )
     assert "naive − naive: base" in out
     report = (tmp_path / "a" / "report.md").read_text(encoding="utf-8")
-    assert "## naive vs naive: base" in report and "## Summary: naive" in report
+    assert "## naive vs naive: base" in report and "## Results: naive" in report
     assert " ✔ |" not in report  # an agent is never significantly different from itself
     lines = (tmp_path / "a" / "episodes.csv").read_text().splitlines()
     assert len(lines) == 1 + 2 * 30

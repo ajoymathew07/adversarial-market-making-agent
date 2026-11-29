@@ -10,13 +10,14 @@ from mm.config import DEFAULT_CONFIG_PATH, load_config, scenario_names
 from mm.eval.compare import pairs
 from mm.eval.plots import write_plots
 from mm.eval.report import (
+    HEADLINE_METRICS,
     PAIRED_NOTE,
     comparison_table,
     comparison_title,
     file_digest,
     format_console,
     header,
-    summary_table,
+    scenario_table,
     write_episodes_csv,
     write_report,
 )
@@ -78,12 +79,13 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     for results in runs:
         print(f"Agent {results[0].agent}, {args.seeds} seeds: {header(results, n_steps)}")
-        print(format_console(summary_table(results)))
+        print(format_console(scenario_table(results, HEADLINE_METRICS)))
         print()
     for agent, baseline in pairs(runs):
         print(f"{comparison_title(agent, baseline)}. {PAIRED_NOTE}")
         print(format_console(comparison_table(agent, baseline)))
         print()
-    print(f"Wrote {csv_path}, {args.out / 'report.md'} and {args.out / 'plots'}/")
+    report, plots = args.out / "report.md", args.out / "plots"
+    print(f"Mean [95% CI] over seeds. Every metric: {report}; plots: {plots}/")
     if args.digest:
         print(f"episodes.csv sha256: {file_digest(csv_path)}")
