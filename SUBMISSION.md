@@ -8,7 +8,7 @@
 
 ## 1. Problem Definition
 
-A market maker shows a bid and an ask and earns the gap when people trade with it. Most traders trade for their own reasons, so that gap is profit. Informed traders know where the price is heading and trade only when my quote is wrong, so they cost money. This is adverse selection.
+A market maker shows a bid and an ask and earns the gap when people trade with it. With most traders that gap is profit. Informed traders know where the price is heading and trade only when my quote is wrong, so they cost money: adverse selection.
 
 The job: earn the spread, lose little to informed traders, stay within inventory limits, and hold up when conditions change or a rival competes.
 
@@ -32,7 +32,7 @@ I built the market, then improved the agent one idea at a time. Each idea was tu
 
 ## 3. User Interface Design
 
-No GUI: a CLI (`python -m mm --agents --seeds --scenarios`) driven by one commented config file. `make run` prints one row per condition and writes a report, CSV and four plots.
+No GUI: a CLI driven by one commented config file. `make run` prints a row per condition and writes a report, CSV and four plots.
 
 ## 4. System Architecture & Technical Approach
 
@@ -48,7 +48,6 @@ No GUI: a CLI (`python -m mm --agents --seeds --scenarios`) driven by one commen
 | Component | Choice | Why |
 |---|---|---|
 | Order book | Price → FIFO deque, sorted price list | Exact price-time priority |
-| Money | Integer ticks and lots | Exact PnL |
 | Invariant monitor | Checks only what changed | O(n) per episode, not O(n²) |
 
 ## 5. Invariants, Concurrency & Edge Conditions
@@ -60,7 +59,7 @@ No GUI: a CLI (`python -m mm --agents --seeds --scenarios`) driven by one commen
 | No double fills, PnL reconciles, book never crossed | Monitor after every step; halts on violation |
 | Determinism | Seeded generators; CI compares digests |
 
-Episodes are single-threaded and share no state, so nothing races. Tests cover price bands, partial fills, FIFO ties, tampered cash, an agent pinned at its limit, and rivals.
+Episodes are single-threaded and share nothing, so nothing races. Tests cover price bands, partial fills, FIFO ties, tampered cash, a pinned agent and rivals.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
@@ -75,23 +74,23 @@ v2-tuned is v2 with a 4-tick spread. Held-out seeds 1000–1029, 2000 steps, tic
 
 - v5's Sharpe is significantly higher in all 13 conditions.
 - Worst-case Sharpe: 4.23 dev, 4.27 held-out, so no overfitting.
-- `make run`: under 80 s cold on GitHub's 4-core runner (limit 180 s); about 75,000 steps/s (Apple M5).
+- `make run`: under 80 s cold on a 4-core CI runner (limit 180 s); about 75,000 steps/s (Apple M5).
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-| Chose | Over | Gave up |
-|---|---|---|
-| Discrete steps | Event-driven time | Sub-step latency races |
-| Python and numpy | Rust or C++ | Raw speed |
-| Kalman and skew | Machine learning | Possible edge, for derivability |
+- **Simulation over replayed data:** I know who was informed, but results are only as real as the model.
+- **Discrete steps over event time:** deterministic and testable, but no latency races within a step.
+- **Kalman and skew over ML:** derivable and hard to overfit, but may leave edge.
+- **Worst-case Sharpe over PnL:** steadier, ~13% less profit.
+- **Python over Rust:** quick to build; slower, but fast enough.
 
-At 10× scale the bottleneck is the per-step Python loop, one core per episode. More episodes already run in parallel and could shard across machines. Longer episodes need vectorised takers, a compiled book and streamed metrics. Limitation: ordinary flow never moves V.
+**At 10×**, the bottleneck is the per-step Python loop, one core per episode. More episodes shard across cores or machines; longer ones need streamed metrics, vectorised takers and a compiled book.
 
 ## 8. AI Assistance Audit Log
 
 Claude Code (Claude Opus 5.5) wrote code via subagents; I settled designs and reviewed every PR.
 
-- **Leaked parameters.** The agent got the simulator's true parameters, so v2 was right by construction. I asked how a real maker could know them. Fix: estimate them from training seeds.
+- **Leaked parameters.** The agent got the simulator's true parameters, making v2 right by construction. I asked how a real maker could know them. Fix: estimate from training seeds.
 - **Wrong toxicity score.** v3 marked fills against a fair value the fill itself moves, so markets without informed traders looked most toxic. A detection check caught it.
 
 Full log: `docs/ai_audit_log.md`.
