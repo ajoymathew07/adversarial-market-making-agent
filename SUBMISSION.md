@@ -45,10 +45,8 @@ No GUI: a CLI driven by one commented config file. `make run` prints a row per c
 | Spread | 5 ticks, wider after losing fills |
 | Flow intensity | Adapts to busier or quieter markets |
 
-| Component | Choice | Why |
-|---|---|---|
-| Order book | Price → FIFO deque, sorted price list | Exact price-time priority |
-| Invariant monitor | Checks only what changed | O(n) per episode, not O(n²) |
+- **Order book:** a FIFO queue per price plus a sorted price list, for exact price-time priority.
+- **Invariant monitor:** checks only what changed each step, so O(n) per episode instead of O(n²).
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
