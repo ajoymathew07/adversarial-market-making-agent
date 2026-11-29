@@ -2,6 +2,7 @@
 
 import argparse
 from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from mm.agent import AGENT_NAMES
@@ -62,7 +63,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     config = load_config(args.config)
     seeds = config.evaluation.dev_seeds if args.seeds == "dev" else config.evaluation.heldout_seeds
     n_steps = config.n_steps if args.steps is None else args.steps
-    runs = [evaluate(args.scenarios, seeds, n_steps, args.config, agent) for agent in args.agents]
+    # Episodes run in parallel across CPU cores; results are identical to a sequential run.
+    with ProcessPoolExecutor() as pool:
+        runs = [
+            evaluate(args.scenarios, seeds, n_steps, args.config, agent, executor=pool)
+            for agent in args.agents
+        ]
 
     args.out.mkdir(parents=True, exist_ok=True)
     csv_path = args.out / "episodes.csv"

@@ -1,7 +1,9 @@
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 
 import pytest
 
+from mm.agent import make_agent
 from mm.config import DEFAULT_CONFIG_PATH, load_config, scenario_names
 from mm.eval.cli import main
 from mm.eval.plots import write_plots
@@ -82,3 +84,20 @@ def test_agent_config_replaces_the_file_agent_section():
     naive = evaluate(["base"], [0], STEPS, agent="naive")[0]
     assert skew.agent == "skew"
     assert skew.metrics[0].as_row() == naive.metrics[0].as_row()
+
+
+def test_parallel_evaluation_gives_the_same_csv_as_sequential(tmp_path):
+    scenarios = ["base", "vs_v1"]  # vs_v1 also checks the competitor's metrics come back
+    sequential, parallel = tmp_path / "seq.csv", tmp_path / "par.csv"
+    write_episodes_csv(evaluate(scenarios, SEEDS, STEPS), sequential)
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        results = evaluate(scenarios, SEEDS, STEPS, executor=pool)
+    write_episodes_csv(results, parallel)
+    assert file_digest(sequential) == file_digest(parallel)
+    assert [r.example for r in results] == [r.example for r in evaluate(scenarios, SEEDS, STEPS)]
+    assert len(results[1].competitor_metrics) == len(SEEDS)
+
+
+def test_agent_factory_cannot_be_combined_with_an_executor():
+    with ProcessPoolExecutor(max_workers=1) as pool, pytest.raises(ValueError, match="executor"):
+        evaluate(SCENARIOS, SEEDS, STEPS, agent_factory=make_agent, executor=pool)
