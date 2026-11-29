@@ -7,7 +7,6 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from mm.eval.compare import COMPARE_METRICS, is_significant, paired_estimate, pairs
-from mm.eval.metrics import KINDS
 from mm.eval.runner import ScenarioResult
 from mm.eval.stats import Estimate, bootstrap_ci
 
@@ -24,6 +23,14 @@ SUMMARY_METRICS: tuple[tuple[str, str], ...] = (
     ("pct_time_at_limit", "% time at limit"),
     ("fair_value_rmse", "Fair-value RMSE (ticks)"),
     ("fair_value_bias", "Fair-value bias (ticks)"),
+)
+# The console's results table: the headline metrics only; report.md has every summary metric.
+HEADLINE_METRICS: tuple[tuple[str, str], ...] = (
+    ("sharpe", "Sharpe"),
+    ("final_pnl", "Final PnL"),
+    ("max_drawdown", "Max drawdown"),
+    ("markout_informed_10", "Informed markout/lot, t=10"),
+    ("mean_abs_position", "Mean |q|"),
 )
 MARKOUT_DECIMALS = 4
 PAIRED_NOTE = (
@@ -54,22 +61,15 @@ def decimals_for(column: str) -> int:
     return MARKOUT_DECIMALS if column.startswith("markout_") else 2
 
 
-def summary_table(results: list[ScenarioResult]) -> list[list[str]]:
-    """Header row plus one row per summary metric; one column per scenario."""
-    rows = [["Metric (mean [95% CI])", *(r.scenario for r in results)]]
-    for column, label in SUMMARY_METRICS:
-        cells = [format_estimate(estimate(r, column), decimals_for(column)) for r in results]
-        rows.append([label, *cells])
-    return rows
-
-
-def markout_table(results: list[ScenarioResult]) -> list[list[str]]:
-    rows = [["Kind", "Horizon", *(r.scenario for r in results)]]
-    for kind in KINDS:
-        for horizon in results[0].config.evaluation.markout_horizons:
-            column = f"markout_{kind}_{horizon}"
-            cells = [format_estimate(estimate(r, column), MARKOUT_DECIMALS) for r in results]
-            rows.append([kind, str(horizon), *cells])
+def scenario_table(
+    results: list[ScenarioResult], metrics: Sequence[tuple[str, str]] = SUMMARY_METRICS
+) -> list[list[str]]:
+    """Header row plus one row per scenario; one column per metric, mean [95% CI]."""
+    rows = [["Scenario", *(label for _, label in metrics)]]
+    for r in results:
+        rows.append(
+            [r.scenario, *(format_estimate(estimate(r, c), decimals_for(c)) for c, _ in metrics)]
+        )
     return rows
 
 
@@ -127,7 +127,10 @@ def side_by_side_table(
 
 
 def write_report(runs: list[list[ScenarioResult]], n_steps: int, path: Path) -> None:
-    """Summary and markout sections per agent, then a side-by-side section per pair."""
+    """A results table per agent (one row per scenario), then a side-by-side section per pair.
+
+    Markouts by horizon are in plots/markouts.png.
+    """
     sections = [
         "# Evaluation report",
         header(runs[0], n_steps)
@@ -136,10 +139,8 @@ def write_report(runs: list[list[ScenarioResult]], n_steps: int, path: Path) -> 
     for results in runs:
         agent = results[0].agent
         sections += [
-            f"## Summary: {agent}",
-            format_markdown(summary_table(results)),
-            f"## Markouts by counterparty kind and horizon: {agent}",
-            format_markdown(markout_table(results)),
+            f"## Results: {agent}, mean [95% CI] over seeds",
+            format_markdown(scenario_table(results)),
         ]
     for agent_result, baseline in pairs(runs):
         table = side_by_side_table(

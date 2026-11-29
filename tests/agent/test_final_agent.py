@@ -83,15 +83,13 @@ def test_registry_builds_the_final_agent_and_it_is_the_default():
 @pytest.mark.skipif(
     not DOCKERFILE.exists(), reason="the Dockerfile is not copied into the image; CI's static job runs this"
 )
-def test_make_run_evaluates_v1_v2_v2_tuned_and_v5_with_v1_as_baseline():
+def test_make_run_evaluates_only_the_default_final_agent():
     cmd_line = next(line for line in DOCKERFILE.read_text().splitlines() if line.startswith("CMD"))
     command = json.loads(cmd_line.removeprefix("CMD").strip())
-    assert command[:3] == ["python", "-m", "mm"]
-    agents = command[command.index("--agents") + 1].split(",")
-    assert agents == ["skew", "kalman", "kalman_tuned", "final"]
-    assert set(agents) <= set(AGENT_NAMES)
-    # No --seeds or --scenarios: the CLI defaults are held-out seeds and every scenario.
-    assert "--seeds" not in command and "--scenarios" not in command
+    # No --agents: the CLI runs the config's [agent] type, v5. No --seeds or --scenarios: the
+    # defaults are held-out seeds and every scenario.
+    assert command == ["python", "-m", "mm"]
+    assert CONFIG.agent.type == "final"
 
 
 def raw_config() -> dict[str, Any]:

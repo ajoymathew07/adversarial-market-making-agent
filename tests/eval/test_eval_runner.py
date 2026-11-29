@@ -39,10 +39,12 @@ def test_report_and_plots_are_written(tmp_path):
     write_report([results], STEPS, tmp_path / "report.md")
     write_plots(results, tmp_path / "plots")
     report = (tmp_path / "report.md").read_text()
-    assert "## Summary" in report and "## Markouts" in report
+    assert "## Results" in report
     assert "Mean \\|q\\|" in report  # pipes escaped so the markdown table stays intact
-    for name in ("pnl_paths.png", "inventory_paths.png", "markouts.png"):
+    names = ("sharpe_by_scenario.png", "pnl_decomposition.png", "episode_anatomy.png", "markouts.png")
+    for name in names:
         assert (tmp_path / "plots" / name).stat().st_size > 0
+    assert sorted(p.name for p in (tmp_path / "plots").iterdir()) == sorted(names)
 
 
 def test_evaluate_needs_at_least_one_seed():
@@ -59,9 +61,19 @@ def test_cli_prints_digest_of_written_csv(tmp_path, capsys):
 
 def test_cli_defaults_to_every_scenario_in_the_config(tmp_path, capsys):
     main(["--seeds", "dev", "--steps", "30", "--out", str(tmp_path)])
-    header = capsys.readouterr().out.splitlines()[1]
+    lines = capsys.readouterr().out.splitlines()
     names = list(scenario_names())
-    assert header.split()[-len(names) :] == names
+    # lines: agent header, column header, rule, then one row per scenario
+    assert [line.split()[0] for line in lines[3 : 3 + len(names)]] == names
+
+
+def test_cli_prints_only_the_headline_metrics_for_the_default_agent(tmp_path, capsys):
+    main(["--seeds", "dev", "--scenarios", "base", "--steps", "30", "--out", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert out.startswith("Agent final,")
+    assert "Sharpe" in out and "Spread capture" not in out  # the rest is in report.md
+    assert " − " not in out  # one agent: no paired comparisons
+    assert "Spread capture" in (tmp_path / "report.md").read_text()
 
 
 def test_cli_reads_the_given_config_file(tmp_path, capsys):
