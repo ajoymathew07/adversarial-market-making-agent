@@ -41,8 +41,10 @@ def test_report_and_plots_are_written(tmp_path):
     report = (tmp_path / "report.md").read_text()
     assert "## Results" in report
     assert "Mean \\|q\\|" in report  # pipes escaped so the markdown table stays intact
-    for name in ("pnl_paths.png", "inventory_paths.png", "markouts.png"):
+    names = ("sharpe_by_scenario.png", "pnl_decomposition.png", "episode_anatomy.png", "markouts.png")
+    for name in names:
         assert (tmp_path / "plots" / name).stat().st_size > 0
+    assert sorted(p.name for p in (tmp_path / "plots").iterdir()) == sorted(names)
 
 
 def test_evaluate_needs_at_least_one_seed():
