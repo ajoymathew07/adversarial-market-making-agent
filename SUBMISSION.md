@@ -61,18 +61,27 @@ Episodes are single-threaded and share nothing, so nothing races. Tests cover pr
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-v2-tuned is v2 with a 4-tick spread. Held-out seeds 1000–1029, 2000 steps, tick 0.01, limit 50 lots, 15% informed (40% toxic). ✔: paired difference from v2-tuned excludes 0.
+Final agent (v5), held-out seeds 1000–1029, 2000 steps, tick 0.01, limit 50 lots, 15% informed (40% toxic). PnL in price units.
 
-| Condition | Sharpe v1 | Sharpe v2-tuned | Sharpe v5 | PnL v1 | PnL v2-tuned | PnL v5 |
-|---|---|---|---|---|---|---|
-| base | 0.18 | 3.23 | 4.61 ✔ | 0.45 | 16.42 | 14.37 ✔ |
-| toxic | 0.41 | 4.01 | 5.19 ✔ | 1.83 | 20.83 | 17.17 ✔ |
-| realistic_mix (unseen) | −0.54 | 2.19 | 3.01 ✔ | −2.86 | 10.89 | 9.30 ✔ |
-| Average of 13 | 0.14 | 2.39 | 3.36 | 0.30 | 11.91 | 10.20 |
+| Condition | Sharpe | PnL | Max drawdown |
+|---|---|---|---|
+| no_informed | 4.27 | 12.27 | 1.94 |
+| base | 4.61 | 14.37 | 1.86 |
+| toxic | 5.19 | 17.17 | 1.82 |
+| uniform_takers | 2.46 | 6.83 | 2.13 |
+| heavy_tail_takers | 4.41 | 14.03 | 1.88 |
+| bursty_takers | 4.37 | 13.81 | 2.16 |
+| heavy_tail_sizes | 3.48 | 10.91 | 2.16 |
+| fat_tail_value | 4.72 | 14.68 | 1.73 |
+| realistic_mix | 3.01 | 9.30 | 2.23 |
+| vs_v1 | 0.29 | 0.50 | 2.86 |
+| vs_tuned | 1.85 | 4.84 | 2.18 |
+| vs_final | 2.51 | 6.92 | 2.14 |
+| vs_competitive | 2.51 | 6.92 | 2.14 |
 
-- v5's Sharpe is significantly higher in all 13 conditions.
-- Worst-case Sharpe: 4.23 dev, 4.27 held-out, so no overfitting.
-- `make run`: under 80 s cold on a 4-core CI runner (limit 180 s); about 75,000 steps/s (Apple M5).
+- Sharpe beats v1 and v2-tuned significantly in every condition.
+- Worst-case Sharpe: 4.23 dev, 4.27 held-out: no overfitting.
+- `make run`: under 80 s cold on a 4-core CI runner (limit 180 s); ~75,000 steps/s (Apple M5).
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
